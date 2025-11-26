@@ -1,0 +1,236 @@
+# 🚀 Comprehensive SSH Guide: Concepts, Commands, and Best Practices
+
+## 📖 SSH Overview
+SSH (Secure Shell) is a protocol for secure remote login and command execution over an unsecured network. It encrypts data before transmission, preventing sniff attacks by making intercepted data useless without decryption keys.
+
+### Key Features:
+- **Encryption**: Protects data in transit.
+- **Authentication**: Verifies user identity.
+- **Integrity**: Ensures data hasn't been tampered with.
+- **Port Forwarding/Tunneling**: Securely forwards network traffic.
+
+## 🔐 SSH Encryption Types
+SSH supports various encryption algorithms. The most common 6 types include:
+1. **AES (Advanced Encryption Standard)**: Symmetric encryption, fast and secure.
+2. **3DES (Triple Data Encryption Standard)**: Older symmetric encryption.
+3. **Blowfish**: Symmetric, efficient for large data.
+4. **ChaCha20-Poly1305**: Modern, fast for mobile devices.
+5. **RSA**: Asymmetric for key exchange.
+6. **ECDH (Elliptic Curve Diffie-Hellman)**: Asymmetric, efficient key exchange.
+
+## 👤 User Authentication Methods
+- **Password Authentication**: Simple but less secure; user enters password.
+- **Public-Key Authentication**: More secure; uses key pairs (public and private keys).
+
+### Generating SSH Key Pairs
+Use `ssh-keygen` to create keys:
+```bash
+# Generate RSA key (default)
+ssh-keygen -t rsa -b 4096 -C "your_email@example.com"
+
+# Generate Ed25519 key (recommended for security)
+ssh-keygen -t ed25519 -C "your_email@example.com"
+
+# Generate ECDSA key
+ssh-keygen -t ecdsa -b 521 -C "your_email@example.com"
+```
+- **Options**:
+  - `-t`: Key type (rsa, dsa, ecdsa, ed25519).
+  - `-b`: Key size (e.g., 2048, 4096 for RSA).
+  - `-C`: Comment for identification.
+
+## 🔗 Basic SSH Commands
+### Connecting to a Server
+```bash
+# Basic connection with password
+ssh username@hostname_or_ip
+
+# Using a specific private key
+ssh -i /path/to/private_key username@hostname_or_ip
+
+# Specify port (default is 22)
+ssh -p 2222 username@hostname_or_ip
+
+# Verbose output for debugging
+ssh -v username@hostname_or_ip
+```
+
+### Example:
+```bash
+ssh -i "C:/Users/Kahaf/jenkey.pem" ubuntu@56.228.3.228
+```
+
+## 🛠️ File Transfer with SCP and SFTP
+### SCP (Secure Copy Protocol)
+```bash
+# Copy file from local to remote
+scp /local/path/file.txt username@remote:/remote/path/
+
+# Copy file from remote to local
+scp username@remote:/remote/path/file.txt /local/path/
+
+# Recursive copy (directories)
+scp -r /local/dir username@remote:/remote/dir/
+
+# Using specific key and port
+scp -i /path/to/key -P 2222 /local/file username@remote:/remote/
+```
+
+### SFTP (SSH File Transfer Protocol)
+```bash
+# Start SFTP session
+sftp username@hostname_or_ip
+
+# Inside SFTP session:
+# Upload file
+put localfile.txt
+
+# Download file
+get remotefile.txt
+
+# List remote directory
+ls
+
+# Change remote directory
+cd /remote/path
+
+# Exit
+exit
+```
+
+## 🌐 SSH Tunneling/Port Forwarding
+Forward local ports to remote servers securely.
+
+### Local Port Forwarding (Access remote service locally)
+```bash
+ssh -L local_port:remote_host:remote_port username@ssh_server
+```
+Example: Access remote MySQL on port 3306 via local port 8080
+```bash
+ssh -L 8080:localhost:3306 username@remote_server
+```
+
+### Remote Port Forwarding (Expose local service to remote)
+```bash
+ssh -R remote_port:local_host:local_port username@ssh_server
+```
+Example: Expose local web server on remote port 8080
+```bash
+ssh -R 8080:localhost:80 username@remote_server
+```
+
+### Dynamic Port Forwarding (SOCKS proxy)
+```bash
+ssh -D local_port username@ssh_server
+```
+Example: Create SOCKS proxy on port 1080
+```bash
+ssh -D 1080 username@remote_server
+```
+
+## 🔧 Setting Up Multiple Users on EC2 with Separate SSH Keys
+This is a DevOps scenario for multiple engineers accessing an EC2 instance.
+
+### Step 1: Create Users on EC2
+Log in as default user (ubuntu) and run:
+```bash
+sudo adduser dev1
+sudo adduser dev2
+sudo adduser dev3
+```
+
+### Step 2: Set Up .ssh Directories
+```bash
+sudo mkdir /home/dev1/.ssh
+sudo mkdir /home/dev2/.ssh
+sudo mkdir /home/dev3/.ssh
+
+sudo chmod 700 /home/dev1/.ssh /home/dev2/.ssh /home/dev3/.ssh
+sudo chown dev1:dev1 /home/dev1/.ssh
+sudo chown dev2:dev2 /home/dev2/.ssh
+sudo chown dev3:dev3 /home/dev3/.ssh
+```
+
+### Step 3: Generate Key Pairs Locally
+On your local machine (WSL/CMD):
+```bash
+ssh-keygen -t ed25519 -f ~/dev1-key
+ssh-keygen -t ed25519 -f ~/dev2-key
+ssh-keygen -t ed25519 -f ~/dev3-key
+```
+This creates:
+- dev1-key (private) and dev1-key.pub (public)
+- dev2-key and dev2-key.pub
+- dev3-key and dev3-key.pub
+
+### Step 4: Copy Public Keys to EC2
+```bash
+scp -i ~/jenkey.pem ~/dev1-key.pub ubuntu@<EC2-IP>:/home/ubuntu/
+scp -i ~/jenkey.pem ~/dev2-key.pub ubuntu@<EC2-IP>:/home/ubuntu/
+scp -i ~/jenkey.pem ~/dev3-key.pub ubuntu@<EC2-IP>:/home/ubuntu/
+```
+
+On EC2, copy to user directories:
+```bash
+sudo cp /home/ubuntu/dev1-key.pub /home/dev1/.ssh/authorized_keys
+sudo cp /home/ubuntu/dev2-key.pub /home/dev2/.ssh/authorized_keys
+sudo cp /home/ubuntu/dev3-key.pub /home/dev3/.ssh/authorized_keys
+
+sudo chmod 600 /home/dev1/.ssh/authorized_keys
+sudo chmod 600 /home/dev2/.ssh/authorized_keys
+sudo chmod 600 /home/dev3/.ssh/authorized_keys
+
+sudo chown dev1:dev1 /home/dev1/.ssh/authorized_keys
+sudo chown dev2:dev2 /home/dev2/.ssh/authorized_keys
+sudo chown dev3:dev3 /home/dev3/.ssh/authorized_keys
+```
+
+### Step 5: Login as Different Users
+```bash
+ssh -p 2222 -i ~/dev1-key dev1@<EC2-IP>
+ssh -p 2222 -i ~/dev2-key dev2@<EC2-IP>
+ssh -p 2222 -i ~/dev3-key dev3@<EC2-IP>
+```
+
+### Managing Multiple Sessions
+- **Multiple Terminals**: Open separate terminals for each user.
+- **tmux/screen**: Use for multiple panes in one session.
+- **Parallel SSH (pssh)**: Run commands on multiple hosts/users simultaneously.
+  Install pssh: `pip install pssh`
+  Create hosts.txt:
+  ```
+  dev1@<EC2-IP>
+  dev2@<EC2-IP>
+  dev3@<EC2-IP>
+  ```
+  Run: `pssh -i -h hosts.txt "uptime"`
+
+## 🔒 Security Best Practices
+- **Use Key-Based Authentication**: Avoid passwords; use strong keys.
+- **Key Permissions**: Private keys should be 600, public 644.
+- **Disable Root Login**: Set `PermitRootLogin no` in `/etc/ssh/sshd_config`.
+- **Change Default Port**: Use non-standard port (e.g., 2222) to reduce automated attacks.
+- **Use Fail2Ban**: Ban IPs after failed login attempts.
+- **Regular Key Rotation**: Update keys periodically.
+- **Monitor Logs**: Check `/var/log/auth.log` for suspicious activity.
+- **Firewall Rules**: Restrict SSH access to specific IPs.
+
+### Windows-Specific Permissions for Keys
+If accessing EC2 first time and permissions are incorrect:
+```cmd
+icacls "key.pem" /inheritance:r
+icacls "key.pem" /remove:g "Administrators" "System" "Users"
+icacls "key.pem" /grant:r "%USERNAME%:R"
+```
+Check permissions:
+```cmd
+icacls "key.pem"
+```
+
+## 📋 Additional Notes
+- SSH data is unencrypted before encryption; SSH prevents sniff attacks by rendering intercepted data useless.
+- Always verify host fingerprints on first connection.
+- Use `ssh-agent` to manage keys: `eval $(ssh-agent -s)` then `ssh-add ~/.ssh/private_key`.
+- For automation, use SSH config file (`~/.ssh/config`) for aliases.
+
+This guide covers all major SSH concepts with clear commands. For advanced topics, refer to official SSH documentation. Happy securing! 🔐✨
